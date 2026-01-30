@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useAccount, useBalance, useSwitchChain } from "wagmi";
-import { Address } from "@scaffold-ui/components";
+import { Address, AddressInput } from "@scaffold-ui/components";
 import type { NextPage } from "next";
 import { parseEther, formatEther } from "viem";
 import { useTargetNetwork } from "~~/hooks/scaffold-eth";
 import { useScaffoldReadContract, useScaffoldWriteContract } from "~~/hooks/scaffold-eth";
+import { useFetchNativeCurrencyPrice } from "@scaffold-ui/hooks";
 import { notification } from "~~/utils/scaffold-eth";
 
 // Constants
@@ -25,6 +26,7 @@ const Home: NextPage = () => {
   const { address: connectedAddress, chain: accountChain } = useAccount();
   const { targetNetwork } = useTargetNetwork();
   const { switchChain } = useSwitchChain();
+  const { price: ethPrice } = useFetchNativeCurrencyPrice();
 
   // ------ PRICE DATA (DexScreener) ------
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
@@ -96,18 +98,15 @@ const Home: NextPage = () => {
       setEstimatedClawd("");
       return;
     }
-    // Use DexScreener price for estimation
-    if (dexData && parseFloat(dexData.priceUsd) > 0) {
-      // Simple estimate: ethAmount * ETH price / CLAWD price
-      // We'll just show "estimate via price" since quoter requires simulation
-      const ethPrice = 2500; // rough estimate, could fetch
+    // Use DexScreener price + live ETH price for estimation
+    if (dexData && parseFloat(dexData.priceUsd) > 0 && ethPrice > 0) {
       const clawdPrice = parseFloat(dexData.priceUsd);
       if (clawdPrice > 0) {
         const estimated = (parseFloat(ethAmount) * ethPrice) / clawdPrice;
         setEstimatedClawd(estimated.toLocaleString(undefined, { maximumFractionDigits: 0 }));
       }
     }
-  }, [ethAmount, dexData]);
+  }, [ethAmount, dexData, ethPrice]);
 
   // Buy CLAWD via SwapRouter
   const { writeContractAsync: writeSwapRouter } = useScaffoldWriteContract({
@@ -253,12 +252,6 @@ const Home: NextPage = () => {
 
   return (
     <div className="flex flex-col items-center grow pt-6 px-4">
-      {/* Header */}
-      <div className="text-center mb-8">
-        <h1 className="text-4xl font-bold mb-2">🦞 $CLAWD Token Hub</h1>
-        <p className="text-lg opacity-70">Buy, send, and track CLAWD on Base</p>
-      </div>
-
       <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* ====== TOKEN STATS CARD ====== */}
         <div className="bg-base-200 rounded-3xl p-6 col-span-1 md:col-span-2">
@@ -329,6 +322,11 @@ const Home: NextPage = () => {
                 <div className="text-xl font-bold">
                   Ξ {ethBalanceData ? parseFloat(formatEther(ethBalanceData.value)).toFixed(4) : "0"}
                 </div>
+                <div className="text-sm opacity-60">
+                  ≈ ${ethBalanceData && ethPrice
+                    ? (parseFloat(formatEther(ethBalanceData.value)) * ethPrice).toLocaleString(undefined, { maximumFractionDigits: 2 })
+                    : "0.00"}
+                </div>
               </div>
               <div className="text-xs opacity-50">
                 Wallet: <Address address={connectedAddress} />
@@ -361,11 +359,21 @@ const Home: NextPage = () => {
                 min="0"
                 step="0.001"
               />
+              {ethAmount && parseFloat(ethAmount) > 0 && ethPrice > 0 && (
+                <div className="text-sm opacity-60 mt-1">
+                  ≈ ${(parseFloat(ethAmount) * ethPrice).toLocaleString(undefined, { maximumFractionDigits: 2 })} USD
+                </div>
+              )}
             </div>
             {estimatedClawd && (
               <div className="bg-base-100 rounded-xl p-3 text-center">
                 <span className="text-sm opacity-60">Estimated output: </span>
                 <span className="font-bold">~{estimatedClawd} CLAWD</span>
+                {dexData && (
+                  <span className="text-sm opacity-60">
+                    {" "}(≈ ${(parseFloat(estimatedClawd.replace(/,/g, "")) * parseFloat(dexData.priceUsd)).toLocaleString(undefined, { maximumFractionDigits: 2 })})
+                  </span>
+                )}
               </div>
             )}
             <div className="text-xs opacity-50">
@@ -409,12 +417,10 @@ const Home: NextPage = () => {
               <label className="label">
                 <span className="label-text">Recipient Address</span>
               </label>
-              <input
-                type="text"
-                placeholder="0x..."
-                className="input input-bordered w-full font-mono"
+              <AddressInput
                 value={sendTo}
-                onChange={e => setSendTo(e.target.value)}
+                onChange={setSendTo}
+                placeholder="Address or ENS name"
               />
             </div>
             <div>
@@ -437,6 +443,11 @@ const Home: NextPage = () => {
                 onChange={e => setSendAmount(e.target.value)}
                 min="0"
               />
+              {sendAmount && parseFloat(sendAmount) > 0 && clawdPrice > 0 && (
+                <div className="text-sm opacity-60 mt-1">
+                  ≈ ${(parseFloat(sendAmount) * clawdPrice).toLocaleString(undefined, { maximumFractionDigits: 2 })} USD
+                </div>
+              )}
             </div>
           </div>
           <div className="mt-4">
