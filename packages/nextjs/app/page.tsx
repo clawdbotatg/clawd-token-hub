@@ -9,6 +9,7 @@ import { useTargetNetwork } from "~~/hooks/scaffold-eth";
 import { useScaffoldReadContract, useScaffoldWriteContract } from "~~/hooks/scaffold-eth";
 import { useFetchNativeCurrencyPrice } from "@scaffold-ui/hooks";
 import { notification } from "~~/utils/scaffold-eth";
+import { FeeDashboard } from "~~/components/FeeDashboard";
 
 // Constants
 const CLAWD_ADDRESS = "0x9f86dB9fc6f7c9408e8Fda3Ff8ce4e78ac7a6b07";
@@ -302,6 +303,9 @@ const Home: NextPage = () => {
             Token: <Address address={CLAWD_ADDRESS} />
           </div>
         </div>
+
+        {/* ====== FEE DASHBOARD (owner only) ====== */}
+        <FeeDashboard ethPrice={ethPrice} clawdPrice={clawdPrice} />
 
         {/* ====== BALANCE CARD ====== */}
         <div className="bg-base-200 rounded-3xl p-6">
