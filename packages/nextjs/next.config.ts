@@ -1,6 +1,6 @@
 // Polyfill localStorage for Node 25+ (has localStorage object but missing WebStorage API methods)
 // This fixes static export builds where next-themes/RainbowKit call localStorage.getItem()
-if (typeof globalThis.localStorage !== "undefined" && typeof globalThis.localStorage.getItem !== "function") {
+if (typeof globalThis.localStorage === "undefined" || typeof globalThis.localStorage.getItem !== "function") {
   const store = new Map<string, string>();
   (globalThis as any).localStorage = {
     getItem: (key: string) => store.get(key) ?? null,
